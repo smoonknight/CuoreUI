@@ -99,7 +99,7 @@ namespace CuoreUI.Controls
                 DayOfWeek day = (DayOfWeek)i;
                 var btn = _dayButtons[i];
                 btn.Tag = day;
-                btn.CheckButton = true;          // tetap perlu
+                btn.CheckButton = true;
                 btn.Click -= DayButton_Click;
                 btn.Click += DayButton_Click;
             }
