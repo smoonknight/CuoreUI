@@ -214,172 +214,186 @@ namespace CuoreUI.Helpers
         }
 
         internal static class PerPixelAlphaBlend
-        {
-            public unsafe static void SetBitmap(Bitmap bitmap, byte opacity, int left, int top, IntPtr handle)
-            {
-                if (bitmap.PixelFormat != PixelFormat.Format32bppArgb)
-                    throw new ApplicationException("The bitmap must be 32ppp with alpha-channel.");
-
-                IntPtr screenDc = Win32.GetDC(IntPtr.Zero);
-                IntPtr memDc = Win32.CreateCompatibleDC(screenDc);
-                IntPtr hBitmap = IntPtr.Zero;
-                IntPtr oldBitmap = IntPtr.Zero;
-
-                try
                 {
-                    hBitmap = bitmap.GetHbitmap(Color.FromArgb(0));
-                    oldBitmap = Win32.SelectObject(memDc, hBitmap);
-
-                    Win32.Size size = new Win32.Size(bitmap.Width, bitmap.Height);
-                    Win32.Point topPos = new Win32.Point(left, top);
-                    Win32.Point pointSource = new Win32.Point(0, 0);
-                    Win32.BLENDFUNCTION blend = new Win32.BLENDFUNCTION
+                    public unsafe static void SetBitmap(Bitmap bitmap, byte opacity, int left, int top, IntPtr handle)
                     {
-                        BlendOp = Win32.AC_SRC_OVER,
-                        BlendFlags = 0,
-                        SourceConstantAlpha = opacity,
-                        AlphaFormat = Win32.AC_SRC_ALPHA
-                    };
+                        if (bitmap == null)
+                            return;
 
-                    Win32.UpdateLayeredWindow(handle, screenDc, ref topPos, ref size, memDc, ref pointSource, 0, ref blend, Win32.ULW_ALPHA);
+                        if (bitmap.Width <= 0 || bitmap.Height <= 0)
+                            return;
 
-                }
-                finally
-                {
-                    Win32.ReleaseDC(IntPtr.Zero, screenDc);
-                    if (hBitmap != IntPtr.Zero)
-                    {
-                        Win32.SelectObject(memDc, oldBitmap);
-                        Win32.DeleteObject(hBitmap);
+                        if (bitmap.PixelFormat != PixelFormat.Format32bppArgb)
+                            throw new ApplicationException("The bitmap must be 32ppp with alpha-channel.");
+
+                        IntPtr screenDc = Win32.GetDC(IntPtr.Zero);
+                        IntPtr memDc = Win32.CreateCompatibleDC(screenDc);
+                        IntPtr hBitmap = IntPtr.Zero;
+                        IntPtr oldBitmap = IntPtr.Zero;
+
+                        try
+                        {
+                            try
+                            {
+                                hBitmap = bitmap.GetHbitmap(Color.FromArgb(0));
+                            }
+                            catch (System.Runtime.InteropServices.ExternalException)
+                            {
+                                // GDI+ generic error - bitmap might be in invalid state, skip this frame
+                                return;
+                            }
+
+                            oldBitmap = Win32.SelectObject(memDc, hBitmap);
+
+                            Win32.Size size = new Win32.Size(bitmap.Width, bitmap.Height);
+                            Win32.Point topPos = new Win32.Point(left, top);
+                            Win32.Point pointSource = new Win32.Point(0, 0);
+                            Win32.BLENDFUNCTION blend = new Win32.BLENDFUNCTION
+                            {
+                                BlendOp = Win32.AC_SRC_OVER,
+                                BlendFlags = 0,
+                                SourceConstantAlpha = opacity,
+                                AlphaFormat = Win32.AC_SRC_ALPHA
+                            };
+
+                            Win32.UpdateLayeredWindow(handle, screenDc, ref topPos, ref size, memDc, ref pointSource, 0, ref blend, Win32.ULW_ALPHA);
+                        }
+                        finally
+                        {
+                            Win32.ReleaseDC(IntPtr.Zero, screenDc);
+                            if (hBitmap != IntPtr.Zero)
+                            {
+                                Win32.SelectObject(memDc, oldBitmap);
+                                Win32.DeleteObject(hBitmap);
+                            }
+
+                            Win32.DeleteDC(memDc);
+                        }
                     }
 
-                    Win32.DeleteDC(memDc);
-                }
-            }
-
-            internal static class Win32
-            {
-                public enum Bool
-                {
-                    False = 0,
-                    True
-                };
-
-                [StructLayout(LayoutKind.Sequential)]
-                public struct Point
-                {
-                    public int x;
-                    public int y;
-
-                    public Point(int x, int y)
+                    internal static class Win32
                     {
-                        this.x = x;
-                        this.y = y;
+                        public enum Bool
+                        {
+                            False = 0,
+                            True
+                        };
+
+                        [StructLayout(LayoutKind.Sequential)]
+                        public struct Point
+                        {
+                            public int x;
+                            public int y;
+
+                            public Point(int x, int y)
+                            {
+                                this.x = x;
+                                this.y = y;
+                            }
+                        }
+
+                        [StructLayout(LayoutKind.Sequential)]
+                        public struct Size
+                        {
+                            public int cx;
+                            public int cy;
+
+                            public Size(int cx, int cy)
+                            {
+                                this.cx = cx;
+                                this.cy = cy;
+                            }
+                        }
+
+                        [StructLayout(LayoutKind.Sequential, Pack = 1)]
+                        public struct BLENDFUNCTION
+                        {
+                            public byte BlendOp;
+                            public byte BlendFlags;
+                            public byte SourceConstantAlpha;
+                            public byte AlphaFormat;
+                        }
+
+                        public const int ULW_ALPHA = 0x00000002;
+
+                        public const byte AC_SRC_OVER = 0x00;
+                        public const byte AC_SRC_ALPHA = 0x01;
+
+                        internal const int GWL_EXSTYLE = -20;
+                        internal const int WS_EX_LAYERED = 0x00080000;
+                        internal const int WS_EX_TOOLWINDOW = 0x00000080;
+
+                        internal const uint SWP_NOSIZE = 0x0001;
+                        internal const uint SWP_NOMOVE = 0x0002;
+                        internal const uint SWP_NOZORDER = 0x0004;
+                        internal const uint SWP_NOACTIVATE = 0x0010;
+
+                        [StructLayout(LayoutKind.Sequential)]
+                        internal struct NativePoint
+                        {
+                            public int X;
+                            public int Y;
+
+                            public NativePoint(int x, int y)
+                            {
+                                X = x;
+                                Y = y;
+                            }
+                        }
+
+                        [StructLayout(LayoutKind.Sequential)]
+                        internal struct NativeSize
+                        {
+                            public int CX;
+                            public int CY;
+
+                            public NativeSize(int cx, int cy)
+                            {
+                                CX = cx;
+                                CY = cy;
+                            }
+                        }
+
+                        [DllImport("user32.dll", ExactSpelling = true, SetLastError = true)]
+                        internal static extern IntPtr GetDC(IntPtr hWnd);
+
+                        [DllImport("user32.dll", ExactSpelling = true, SetLastError = true)]
+                        internal static extern int ReleaseDC(IntPtr hWnd, IntPtr hDC);
+
+                        [DllImport("gdi32.dll", ExactSpelling = true, SetLastError = true)]
+                        internal static extern IntPtr CreateCompatibleDC(IntPtr hDC);
+
+                        [DllImport("gdi32.dll", ExactSpelling = true, SetLastError = true)]
+                        internal static extern bool DeleteDC(IntPtr hdc);
+
+                        [DllImport("gdi32.dll", ExactSpelling = true, SetLastError = true)]
+                        internal static extern IntPtr SelectObject(IntPtr hDC, IntPtr hObject);
+
+                        [DllImport("gdi32.dll", ExactSpelling = true, SetLastError = true)]
+                        internal static extern bool DeleteObject(IntPtr hObject);
+
+                        internal static bool IsDesignHost()
+                        {
+                            if (LicenseManager.UsageMode == LicenseUsageMode.Designtime)
+                            {
+                                return true;
+                            }
+
+                            try
+                            {
+                                string processName = Process.GetCurrentProcess().ProcessName;
+                                return processName.IndexOf("devenv", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                       processName.IndexOf("designtoolsserver", StringComparison.OrdinalIgnoreCase) >= 0;
+                            }
+                            catch
+                            {
+                                return false;
+                            }
+                        }
+
+                        [DllImport("user32.dll", ExactSpelling = true, SetLastError = true)]
+                        public static extern Bool UpdateLayeredWindow(IntPtr hwnd, IntPtr hdcDst, ref Point pptDst, ref Size psize, IntPtr hdcSrc, ref Point pprSrc, int crKey, ref BLENDFUNCTION pblend, int dwFlags);
                     }
-                }
-
-                [StructLayout(LayoutKind.Sequential)]
-                public struct Size
-                {
-                    public int cx;
-                    public int cy;
-
-                    public Size(int cx, int cy)
-                    {
-                        this.cx = cx;
-                        this.cy = cy;
+                            }
+                        }
                     }
-                }
-
-                [StructLayout(LayoutKind.Sequential, Pack = 1)]
-                public struct BLENDFUNCTION
-                {
-                    public byte BlendOp;
-                    public byte BlendFlags;
-                    public byte SourceConstantAlpha;
-                    public byte AlphaFormat;
-                }
-
-                public const int ULW_ALPHA = 0x00000002;
-
-                public const byte AC_SRC_OVER = 0x00;
-                public const byte AC_SRC_ALPHA = 0x01;
-
-                internal const int GWL_EXSTYLE = -20;
-                internal const int WS_EX_LAYERED = 0x00080000;
-                internal const int WS_EX_TOOLWINDOW = 0x00000080;
-
-                internal const uint SWP_NOSIZE = 0x0001;
-                internal const uint SWP_NOMOVE = 0x0002;
-                internal const uint SWP_NOZORDER = 0x0004;
-                internal const uint SWP_NOACTIVATE = 0x0010;
-
-                [StructLayout(LayoutKind.Sequential)]
-                internal struct NativePoint
-                {
-                    public int X;
-                    public int Y;
-
-                    public NativePoint(int x, int y)
-                    {
-                        X = x;
-                        Y = y;
-                    }
-                }
-
-                [StructLayout(LayoutKind.Sequential)]
-                internal struct NativeSize
-                {
-                    public int CX;
-                    public int CY;
-
-                    public NativeSize(int cx, int cy)
-                    {
-                        CX = cx;
-                        CY = cy;
-                    }
-                }
-
-                [DllImport("user32.dll", ExactSpelling = true, SetLastError = true)]
-                internal static extern IntPtr GetDC(IntPtr hWnd);
-
-                [DllImport("user32.dll", ExactSpelling = true, SetLastError = true)]
-                internal static extern int ReleaseDC(IntPtr hWnd, IntPtr hDC);
-
-                [DllImport("gdi32.dll", ExactSpelling = true, SetLastError = true)]
-                internal static extern IntPtr CreateCompatibleDC(IntPtr hDC);
-
-                [DllImport("gdi32.dll", ExactSpelling = true, SetLastError = true)]
-                internal static extern bool DeleteDC(IntPtr hdc);
-
-                [DllImport("gdi32.dll", ExactSpelling = true, SetLastError = true)]
-                internal static extern IntPtr SelectObject(IntPtr hDC, IntPtr hObject);
-
-                [DllImport("gdi32.dll", ExactSpelling = true, SetLastError = true)]
-                internal static extern bool DeleteObject(IntPtr hObject);
-
-                internal static bool IsDesignHost()
-                {
-                    if (LicenseManager.UsageMode == LicenseUsageMode.Designtime)
-                    {
-                        return true;
-                    }
-
-                    try
-                    {
-                        string processName = Process.GetCurrentProcess().ProcessName;
-                        return processName.IndexOf("devenv", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                               processName.IndexOf("designtoolsserver", StringComparison.OrdinalIgnoreCase) >= 0;
-                    }
-                    catch
-                    {
-                        return false;
-                    }
-                }
-
-                [DllImport("user32.dll", ExactSpelling = true, SetLastError = true)]
-                public static extern Bool UpdateLayeredWindow(IntPtr hwnd, IntPtr hdcDst, ref Point pptDst, ref Size psize, IntPtr hdcSrc, ref Point pprSrc, int crKey, ref BLENDFUNCTION pblend, int dwFlags);
-            }
-        }
-    }
-}
